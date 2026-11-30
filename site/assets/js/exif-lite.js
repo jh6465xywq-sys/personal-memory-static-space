@@ -153,5 +153,10 @@
     });
   }
 
-  window.ExifLite = { parseExif: parseExif, processPhoto: processPhoto, matchCity: matchCity };
+  window.ExifLite = {
+    parseExif: parseExif,
+    processPhoto: processPhoto,
+    matchCity: matchCity,
+    cities: CITIES.map(function (c) { return c[0]; })
+  };
 })();

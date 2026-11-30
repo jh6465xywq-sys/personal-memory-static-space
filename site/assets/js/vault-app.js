@@ -242,6 +242,51 @@
     }
   }
 
+  function exportStaticItem(item) {
+    if (!item || !item.file || !activePhrase || !window.LetterStudio) return;
+    var url = "./items/" + item.file.replace(/^\/+/, "");
+    fetchChunk(url)
+      .then(function (payload) { return openChunk(payload, activePhrase); })
+      .then(function (plain) { window.LetterStudio.exportLetter(item, plain); });
+  }
+
+  function appendManageBar(cardEl, item) {
+    if (!window.LetterStudio || !activePhrase) return;
+    var bar = document.createElement("div");
+    bar.className = "card-manage";
+    bar.addEventListener("click", function (e) { e.stopPropagation(); });
+    var isLocal = item.origin === "local";
+    if (isLocal) {
+      var bEdit = document.createElement("button");
+      bEdit.type = "button";
+      bEdit.className = "ls-btn-subtle";
+      bEdit.textContent = "编辑";
+      bEdit.onclick = function (e) { e.stopPropagation(); window.LetterStudio.openEditor(item); };
+      bar.appendChild(bEdit);
+    }
+    var bExp = document.createElement("button");
+    bExp.type = "button";
+    bExp.className = "ls-btn-subtle";
+    bExp.textContent = "导出分片";
+    bExp.onclick = function (e) {
+      e.stopPropagation();
+      if (isLocal) window.LetterStudio.exportLetter(item);
+      else exportStaticItem(item);
+    };
+    bar.appendChild(bExp);
+    if (isLocal) {
+      var bDel = document.createElement("button");
+      bDel.type = "button";
+      bDel.className = "ls-btn-subtle is-danger";
+      bDel.textContent = "删除";
+      bDel.onclick = function (e) { e.stopPropagation(); window.LetterStudio.openConfirm(item); };
+      bar.appendChild(bDel);
+    }
+    var foot = cardEl.querySelector(".card-foot");
+    if (foot) foot.appendChild(bar);
+    else cardEl.appendChild(bar);
+  }
+
   function renderMergedLetters() {
     var all = staticItems.concat(localItems);
     all.sort(function (a, b) {
@@ -281,7 +326,8 @@
           escapeHtml(featured.date || "") + "</span>" + fBadge + "</p>" +
         '<h2 class="featured-card__title">' + escapeHtml(featured.title || "") + "</h2>" +
         '<p class="featured-card__summary">' + escapeHtml(featured.summary || "") + "</p>" +
-        '<span class="featured-card__cta">展开阅读 →</span>';
+        '<div class="card-foot"><span class="featured-card__cta">展开阅读 →</span></div>';
+      appendManageBar(fc, featured);
       bindCardAction(fc, featured);
       featuredSlot.appendChild(fc);
       featuredSlot.hidden = false;
@@ -305,7 +351,8 @@
             escapeHtml(it.date || "") + "</span>" + badge + "</p>" +
           '<h3 class="entry-card__title">' + escapeHtml(it.title || "") + "</h3>" +
           '<p class="entry-card__summary">' + escapeHtml(it.summary || "") + "</p>" +
-          '<span class="entry-card__cta">翻开 →</span>';
+          '<div class="card-foot"><span class="entry-card__cta">翻开 →</span></div>';
+        appendManageBar(c, it);
         bindCardAction(c, it);
         grid.appendChild(c);
       });
@@ -425,7 +472,6 @@
     readerStage.classList.add("is-open");
     readerStage.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
-    if (window.LetterStudio) window.LetterStudio.setReaderContext(item || null, html);
     if (readerBackBtn) readerBackBtn.focus();
   }
 
@@ -443,7 +489,6 @@
     readerStage.hidden = true;
     journalShell.style.visibility = "";
     document.body.style.overflow = "";
-    if (window.LetterStudio) window.LetterStudio.setReaderContext(null, "");
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
@@ -507,7 +552,16 @@
     try { return decodeURIComponent(location.hash.slice(1)).trim(); } catch (e) { return ""; }
   }
 
+  function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "http:" && location.protocol !== "https:") return;
+    try {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {});
+    } catch (e) {}
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    registerServiceWorker();
     var tabs = document.getElementById("sectionTabs");
     var lettersPane = document.getElementById("lettersPane");
     var albumPane = document.getElementById("albumPane");

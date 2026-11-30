@@ -234,13 +234,25 @@
     document.body.style.overflow = "";
   }
 
+  function notifyChanged() {
+    try { window.dispatchEvent(new CustomEvent("forher:album-changed")); } catch (e) {}
+  }
+
+  function cityDatalistHtml() {
+    var cities = (window.ExifLite && window.ExifLite.cities) || [];
+    return '<datalist id="citySuggestList">' +
+      cities.map(function (c) { return '<option value="' + esc(c) + '">'; }).join("") +
+      "</datalist>";
+  }
+
   function renderUploadCard(statusMsg) {
     var card = $("uploadCard");
     if (!card) return;
     card.innerHTML =
       '<button class="moment__close" type="button" data-uclose aria-label="关闭">×</button>' +
       '<h2 id="uploadTitle">添入照片</h2>' +
-      '<p class="upload-sub">会自动读取照片自带的拍摄日期与地点，也可随手补充或改写当时心情。</p>' +
+      '<p class="upload-sub">会自动读取照片自带的拍摄日期与地点；缺失信息时可手动补充城市、日期与批注。</p>' +
+      cityDatalistHtml() +
       '<label class="upload-drop">点此选择一张或多张照片<input type="file" id="albumFileInput" accept="image/*" multiple></label>' +
       '<div class="upload-list" id="uploadList">' +
         state.pending.map(function (it, idx) {
@@ -249,11 +261,11 @@
               '<img src="' + it.thumb + '" alt="">' +
               '<div class="upload-fields">' +
                 '<div class="upload-fields__top">' +
-                  '<input type="text" data-uk="date" placeholder="日期 YYYY-MM-DD" value="' + esc(it.date) + '">' +
-                  '<input type="text" data-uk="place" placeholder="拍摄地点（如 西湖边）" value="' + esc(it.place) + '">' +
+                  '<input type="date" data-uk="date" value="' + esc(it.date) + '">' +
+                  '<input type="text" data-uk="place" list="citySuggestList" placeholder="城市或地点（如 杭州）" value="' + esc(it.place) + '">' +
                   '<button type="button" class="gb-fold" data-urm="' + idx + '">删</button>' +
                 "</div>" +
-                '<input type="text" data-uk="mood" placeholder="当时的心情批注（可选）" value="' + esc(it.mood) + '">' +
+                '<input type="text" data-uk="mood" placeholder="一句话批注（选填）" value="' + esc(it.mood) + '">' +
               "</div>" +
             "</div>"
           );
@@ -313,6 +325,7 @@
     Promise.all(tasks).then(function () {
       closeUploadModal();
       renderAlbum();
+      notifyChanged();
     });
   }
 
@@ -508,10 +521,37 @@
     });
   }
 
+  function updatePhotoMeta(id, patch) {
+    if (!state.key) return Promise.reject(new Error("NO_KEY"));
+    var p = findPhoto(id);
+    if (!p) return Promise.reject(new Error("NOT_FOUND"));
+    if (patch.date !== undefined) p.date = String(patch.date || "").trim();
+    if (patch.place !== undefined) p.place = String(patch.place || "").trim();
+    if (patch.caption !== undefined) {
+      var cap = String(patch.caption || "").trim();
+      p.notes = Array.isArray(p.notes) ? p.notes : [];
+      if (cap) {
+        if (p.notes.length) p.notes[0].content = cap;
+        else p.notes.push({ id: "mn_" + Date.now(), author: currentAuthor(), content: cap, createdAt: nowStamp(new Date()) });
+      } else if (p.notes.length === 1) {
+        p.notes = [];
+      }
+    }
+    return persistPhoto(p).then(function () {
+      renderAlbum();
+      notifyChanged();
+      return p;
+    });
+  }
+
   var bound = false;
   window.Album = {
     SYNC_CONFIG: SYNC_CONFIG,
     isOpen: function () { return !$("lightbox").hidden || !$("uploadOverlay").hidden; },
+    getPhotos: function () { return state.key ? state.photos.slice() : []; },
+    openUpload: function () { if (state.key) openUploadModal(); },
+    openLightbox: function (id) { if (state.key) openLightbox(id); },
+    updatePhotoMeta: updatePhotoMeta,
     mount: function (opts) {
       state.key = opts.key;
       state.authors = Array.isArray(opts.authors) && opts.authors.length ? opts.authors : ["A", "B"];
@@ -522,6 +562,7 @@
       }).then(function (decoded) {
         state.photos = decoded.filter(Boolean);
         renderAlbum();
+        notifyChanged();
       });
     }
   };

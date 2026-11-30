@@ -189,7 +189,7 @@
       "*{box-sizing:border-box}" +
       "html,body{margin:0;min-height:100vh;background:#f6f2ea;color:#2b2623;" +
       "font-family:'Songti SC','Noto Serif SC','STZhongsong',Georgia,serif;-webkit-font-smoothing:antialiased}" +
-      "body{padding:76px 20px 64px;display:flex;justify-content:center;align-items:flex-start}" +
+      "body{padding:calc(72px + env(safe-area-inset-top)) 20px calc(64px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:flex-start}" +
       ".sheet{position:relative;width:100%;max-width:700px;background:#fbf8f2;border:1px solid rgba(184,125,86,.24);" +
       "border-radius:16px;padding:48px 44px 52px;box-shadow:0 24px 60px -28px rgba(43,38,35,.28)}" +
       ".sheet::before{content:'';position:absolute;inset:12px;border:1px solid rgba(184,125,86,.15);border-radius:10px;pointer-events:none}" +
@@ -197,7 +197,7 @@
       "h1{margin:0 0 26px;font-size:clamp(22px,4vw,30px);font-weight:500;line-height:1.45;letter-spacing:.08em}" +
       ".body p{margin:0 0 18px;font-size:16.5px;line-height:2.05;letter-spacing:.05em;color:#38302b}" +
       ".sign{margin-top:30px;text-align:right;font-size:14px;letter-spacing:.18em;color:#8c7d70}" +
-      ".tone-btn{position:fixed;right:18px;bottom:18px;z-index:20;padding:8px 14px;border-radius:999px;" +
+      ".tone-btn{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:20;padding:8px 14px;border-radius:999px;" +
       "border:1px solid rgba(184,125,86,.4);background:rgba(251,248,242,.92);color:#2b2623;" +
       "font:inherit;font-size:13px;letter-spacing:.12em;cursor:pointer}" +
       ".tone-btn.is-on{background:#b87d56;color:#fbf8f2;border-color:#b87d56}" +
@@ -284,7 +284,8 @@
           '<label class="ls-switch"><input id="lsAudio" type="checkbox"><span>挂载极简音律（Web Audio 纯正弦背景音）</span></label>' +
           '<p class="ls-msg" id="lsEditorMsg" role="status" aria-live="polite"></p>' +
           '<div class="ls-actions">' +
-            '<button type="button" class="btn btn--ghost" id="lsEditorCancel">取消</button>' +
+            '<button type="button" class="ls-btn-subtle" id="lsEditorCancel">取消</button>' +
+            '<button type="button" class="ls-btn-subtle" id="lsEditorExport">导出分片</button>' +
             '<button type="submit" class="btn btn--primary" id="lsEditorSubmit">封缄保存</button>' +
           "</div>" +
         "</form>" +
@@ -325,33 +326,11 @@
       "</div>";
     document.body.appendChild(ex);
 
-    var stage = $("readerStage");
-    if (stage && !$("lsReaderActions")) {
-      var act = document.createElement("div");
-      act.className = "ls-reader-actions";
-      act.id = "lsReaderActions";
-      act.hidden = true;
-      act.innerHTML =
-        '<button type="button" class="ls-menu-btn" id="lsMenuBtn" aria-label="手札操作" aria-expanded="false">···</button>' +
-        '<div class="ls-menu" id="lsMenu" hidden>' +
-          '<button type="button" id="lsActEdit" hidden>编辑手札</button>' +
-          '<button type="button" id="lsActExport">导出静态分片</button>' +
-          '<button type="button" id="lsActDelete" class="is-danger" hidden>删除手札</button>' +
-        "</div>";
-      stage.appendChild(act);
-    }
     bindEvents();
-  }
-  function setMenuOpen(on) {
-    state.menuOpen = Boolean(on);
-    var m = $("lsMenu"), b = $("lsMenuBtn");
-    if (m) m.hidden = !state.menuOpen;
-    if (b) b.setAttribute("aria-expanded", String(state.menuOpen));
   }
 
   function openEditor(letter) {
     if (!state.key || !state.mounted) return;
-    setMenuOpen(false);
     var isEdit = Boolean(letter && letter.origin === "local");
     state.editingId = isEdit ? letter.id : "";
     $("lsEditorTitle").textContent = isEdit ? "修润 · 编辑手札" : "执笔 · 新建手札";
@@ -384,7 +363,6 @@
 
   function openConfirm(letter) {
     if (!letter || letter.origin !== "local") return;
-    setMenuOpen(false);
     $("lsConfirmDesc").textContent = "确定要删除《" + (letter.title || "无题手札") + "》吗？删除后将从本机加密库移除，无法恢复。";
     var ov = $("lsConfirmOverlay");
     ov.dataset.targetId = letter.id;
@@ -417,7 +395,6 @@
   }
 
   function resetTransientState() {
-    setMenuOpen(false);
     closeEditor();
     closeConfirm();
     closeExportModal();
@@ -426,14 +403,12 @@
     return String(raw || "").replace(/[^a-zA-Z0-9_-]/g, "") || ("letter-" + Date.now());
   }
 
-  function triggerExport() {
-    var item = state.activeLetter;
-    var plain = state.activeHtml;
-    if (!item || !plain || !state.phrase) return;
-    setMenuOpen(false);
+  function exportLetter(item, plainOverride) {
+    if (!item || !state.phrase) return Promise.resolve(false);
+    var plain = plainOverride || buildLetterHtml(item);
     var safeId = sanitizeId(item.id);
     var fileName = safeId + ".enc";
-    sealStaticShard(plain).then(function (envelope) {
+    return sealStaticShard(plain).then(function (envelope) {
       var blob = new Blob([JSON.stringify(envelope)], { type: "application/json" });
       var url = URL.createObjectURL(blob);
       var a = document.createElement("a");
@@ -445,13 +420,14 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
       var snippet = JSON.stringify({
         id: safeId,
-        type: "letter",
+        type: item.type || "letter",
         title: item.title || "无题手札",
         date: item.date || todayStr(),
         summary: item.summary || makeSummary(item.body || ""),
         file: fileName
       }, null, 2);
       openExportModal(fileName, snippet);
+      return true;
     });
   }
 
@@ -509,33 +485,29 @@
       } else { ta.select(); document.execCommand("copy"); $("lsExportCopy").textContent = "已复制"; }
     };
 
-    var mb = $("lsMenuBtn");
-    if (mb) mb.onclick = function (e) { e.stopPropagation(); setMenuOpen(!state.menuOpen); };
-    if ($("lsActEdit")) $("lsActEdit").onclick = function () { openEditor(state.activeLetter); };
-    if ($("lsActExport")) $("lsActExport").onclick = triggerExport;
-    if ($("lsActDelete")) $("lsActDelete").onclick = function () { openConfirm(state.activeLetter); };
-    document.addEventListener("click", function (e) {
-      if (state.menuOpen && !e.target.closest("#lsReaderActions")) setMenuOpen(false);
-    });
+    $("lsEditorExport").onclick = function () {
+      if (!state.key) return;
+      var title = $("lsTitle").value.trim();
+      var body = $("lsBody").value.trim();
+      if (!title) { $("lsEditorMsg").textContent = "请先填写标题再导出分片"; $("lsTitle").focus(); return; }
+      if (!body) { $("lsEditorMsg").textContent = "正文不能为空"; $("lsBody").focus(); return; }
+      var fmtEl = document.querySelector('input[name="lsFormat"]:checked');
+      var dateVal = $("lsDate").value || todayStr();
+      var id = state.editingId || (dateVal.replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 7));
+      $("lsEditorMsg").textContent = "";
+      exportLetter({
+        id: id, type: "letter", title: title, date: dateVal,
+        city: $("lsCity").value.trim(), format: fmtEl ? fmtEl.value : "plain",
+        body: body, audio: Boolean($("lsAudio").checked)
+      });
+    };
+
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") resetTransientState();
     });
     window.addEventListener("pageshow", function (e) {
       if (e.persisted) resetTransientState();
     });
-  }
-
-  function setReaderContext(item, html) {
-    state.activeLetter = item || null;
-    state.activeHtml = html || "";
-    setMenuOpen(false);
-    var act = $("lsReaderActions");
-    if (!act) return;
-    if (!item || !state.key) { act.hidden = true; return; }
-    act.hidden = false;
-    var isLocal = item.origin === "local";
-    if ($("lsActEdit")) $("lsActEdit").hidden = !isLocal;
-    if ($("lsActDelete")) $("lsActDelete").hidden = !isLocal;
   }
 
   window.LetterStudio = {
@@ -550,7 +522,7 @@
     buildLetterHtml: buildLetterHtml,
     openEditor: openEditor,
     openConfirm: openConfirm,
-    setReaderContext: setReaderContext,
+    exportLetter: exportLetter,
     resetTransientState: resetTransientState
   };
 })();

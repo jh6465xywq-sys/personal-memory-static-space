@@ -37,6 +37,25 @@ python3 -m http.server 8080
 把它放进 `items/`，再把清单里 `items` 数组加一项，刷新即可看到。
 清单要重新加密——`SKILL.md` 的 §2.6 写了信封格式和参数。
 
+## 离线与安装（PWA）
+
+| 文件 | 作用 |
+|---|---|
+| `manifest.webmanifest` | 独立窗口打开（`display: standalone`）、竖屏、主题色与纸底同色 |
+| `sw.js` | 两层缓存：外壳 `paper-shell-v1` 装 13 个静态文件；数据 `paper-data-v1` 缓存 `items/*.enc` |
+| `assets/icons/*` | 192 / 512 / SVG 三个图标，`purpose: any maskable` |
+
+切到离线后刷新，外壳从缓存出、清单和信笺从数据缓存解，效果与在线一致。
+
+两点要知道：
+
+- **清单是 network-first**：联网时每次重新取并覆盖缓存，断网时回落到缓存。
+  所以装好第一次要先联网打开一次，缓存里才有东西。
+- **导航请求统一回落到 `index.html`**：单页应用不会出现 404 白屏。
+
+安全区：全站用 `env(safe-area-inset-*)` 做 `max()` / `calc()`，`viewport-fit=cover`
+已在 `<meta name="viewport">` 里。iPad / 刘海屏 / 灵动岛都不会压到内容。
+
 ## 换掉演示口令
 
 演示口令是公开的，只能用来跑通。真用的时候：
