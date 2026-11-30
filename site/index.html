@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f6f2ea">
+<title>纸笺手札</title>
+<link rel="stylesheet" href="./assets/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='6' y='24' font-size='22' font-family='serif' fill='%23b87d56'>&#10022;</text></svg>">
+</head>
+<body class="is-shell">
+
+<main class="gate-wrap" id="gateWrap">
+  <section class="gate-card" id="gateCard">
+    <p class="gate-mark" aria-hidden="true">✦</p>
+    <h1 class="gate-title">输入通行短语</h1>
+    <form class="gate-form" id="gateForm" autocomplete="off">
+      <input
+        id="phraseInput"
+        class="gate-input"
+        type="password"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder="通行短语"
+        aria-label="通行短语"
+      >
+      <button class="btn btn--primary gate-submit" id="gateBtn" type="submit">确 认</button>
+    </form>
+    <p class="gate-msg" id="gateMsg" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<div class="journal-shell" id="journalShell" hidden>
+  <div class="workspace">
+    <main class="journal-main">
+      <header class="journal-head" id="journalHead"></header>
+      <nav class="section-tabs" id="sectionTabs" aria-label="空间分区">
+        <button class="section-tab is-on" type="button" data-tab="letters">手札</button>
+        <button class="section-tab" type="button" data-tab="album">相册<span class="tab-count" id="albumTabCount"></span></button>
+      </nav>
+      <div id="lettersPane">
+        <div class="letters-bar" id="lettersBar" hidden></div>
+        <section class="featured-slot" id="featuredSlot" hidden></section>
+        <section class="cards-slot" id="cardsSlot" hidden></section>
+      </div>
+      <section class="album-pane" id="albumPane" hidden></section>
+    </main>
+    <aside class="gb-aside" id="gbAside" aria-label="纸条留言"></aside>
+  </div>
+  <footer class="wrap journal-foot">
+    <span id="footNote">纸 · 宋体</span>
+  </footer>
+  <button class="gb-reopen" id="gbReopenBtn" type="button" hidden>纸条 · 留言<i class="gb-dot" id="gbDeskDot" hidden></i></button>
+  <button class="gb-fab" id="gbFabBtn" type="button" hidden>纸条 · 留言<i class="gb-dot" id="gbMobDot" hidden></i></button>
+  <div class="gb-backdrop" id="gbBackdrop" hidden></div>
+</div>
+
+<div class="reader-stage" id="readerStage" aria-hidden="true" hidden>
+  <button class="paper-back" id="readerBackBtn" type="button">← 返回手札</button>
+  <div class="reader-mount" id="readerMount"></div>
+</div>
+
+<div class="moment-overlay" id="momentOverlay" aria-hidden="true">
+  <div class="moment-card" id="momentCard" role="dialog" aria-modal="true" aria-labelledby="momentTitle"></div>
+</div>
+
+<div class="upload-overlay" id="uploadOverlay" aria-hidden="true" hidden>
+  <div class="upload-card" id="uploadCard" role="dialog" aria-modal="true" aria-labelledby="uploadTitle"></div>
+</div>
+
+<div class="lightbox" id="lightbox" aria-hidden="true" hidden>
+  <button class="lb-close" id="lbCloseBtn" type="button" aria-label="关闭">×</button>
+  <button class="lb-nav lb-prev" id="lbPrevBtn" type="button" aria-label="上一张">‹</button>
+  <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""></div>
+  <button class="lb-nav lb-next" id="lbNextBtn" type="button" aria-label="下一张">›</button>
+  <div class="lb-bar" id="lbBar">
+    <span class="lb-meta" id="lbMeta"></span>
+    <button class="lb-notes-btn" id="lbNotesBtn" type="button">心情批注</button>
+  </div>
+  <aside class="lb-drawer" id="lbDrawer" aria-label="照片心情批注"></aside>
+</div>
+
+<script src="./assets/js/exif-lite.js"></script>
+<script src="./assets/js/album.js"></script>
+<script src="./assets/js/guestbook.js"></script>
+<script src="./assets/js/letters-studio.js"></script>
+<script src="./assets/js/vault-app.js"></script>
+</body>
+</html>
